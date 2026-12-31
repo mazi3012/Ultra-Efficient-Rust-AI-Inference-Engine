@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Linux x86_64 Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          target: x86_64-unknown-linux-gnu
+
+      - name: Cache cargo registry
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: "cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}"
+
+      - name: Build release binary
+        run: cargo build --release --bin inference_engine
+
+      - name: Verify binary
+        run: |
+          ./target/release/inference_engine --help || true
+          file ./target/release/inference_engine
+          ls -lh ./target/release/inference_engine
+
+      - name: Create release archive
+        run: |
+          mkdir -p dist
+          cp target/release/inference_engine dist/
+          cd dist
+          tar -czf inference_engine-linux-x86_64.tar.gz inference_engine
+          sha256sum inference_engine-linux-x86_64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            dist/inference_engine-linux-x86_64.tar.gz
+            dist/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

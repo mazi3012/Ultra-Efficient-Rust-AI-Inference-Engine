@@ -7,7 +7,7 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![Parity](https://img.shields.io/badge/Hop%201--8%20parity-100.0%25-blue)
 ![Peak RSS](https://img.shields.io/badge/Peak%20RSS-6.01%20MB-informational)
-![Release](https://img.shields.io/badge/release-v1.0-success)
+![Release](https://img.shields.io/badge/release-v1.0.1-success)
 
 ---
 
@@ -92,6 +92,37 @@ cargo test
 
 # Run full correctness check + warm benchmarks + early-exit sweep
 cargo run --release
+
+---
+
+## Installation
+
+### From GitHub Releases (Recommended)
+
+Download the pre-built Linux x86_64 binary from the latest [GitHub Release](https://github.com/mazi3012/Ultra-Efficient-Rust-AI-Inference-Engine/releases/latest):
+
+```bash
+# Linux x86_64 (requires glibc 2.17+, AVX2 CPU)
+curl -L -o inference_engine.tar.gz https://github.com/mazi3012/Ultra-Efficient-Rust-AI-Inference-Engine/releases/latest/download/inference_engine-linux-x86_64.tar.gz
+tar -xzf inference_engine.tar.gz
+./inference_engine --help
+```
+
+### From Source (Cargo)
+
+```bash
+git clone https://github.com/mazi3012/Ultra-Efficient-Rust-AI-Inference-Engine.git
+cd Ultra-Efficient-Rust-AI-Inference-Engine
+cargo install --path .
+```
+
+Or build manually:
+```bash
+cargo build --release
+./target/release/inference_engine
+```
+
+**Requirements:** Rust 1.78+, Linux x86_64 with AVX2 support.
 
 ---
 

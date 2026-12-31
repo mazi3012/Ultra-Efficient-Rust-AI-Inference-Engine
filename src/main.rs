@@ -13,6 +13,16 @@ use hnsw::HnswIndex;
 use quant::int8_mat_vec;
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print_help();
+        return;
+    }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("inference_engine {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    
     // Load all data
     println!("Loading weights...");
     let (relations, num_rel, dim) = Int8Relation::load_all("weights_int8.bin");
@@ -265,4 +275,33 @@ fn read_peak_rss_kb() -> Result<usize, std::io::Error> {
         }
     }
     Ok(0)
+}
+
+fn print_help() {
+    println!(r#"Ultra-Efficient Rust AI Inference Engine v{} 
+
+A zero-dependency, pure-std Rust engine for multi-hop knowledge-graph traversal.
+
+USAGE:
+    inference_engine [OPTIONS]
+
+OPTIONS:
+    -h, --help       Print this help message
+    -V, --version    Print version info
+
+The engine loads weights_int8.bin, test_bank.bin, and golden_queries.bin
+from the current working directory, then runs correctness checks and benchmarks.
+
+EXAMPLES:
+    cargo run --release          # Run full benchmark suite
+    ./inference_engine --version # Print version
+    ./inference_engine --help    # Show this help
+
+DATA FILES REQUIRED:
+    weights_int8.bin    - 4 relations × 128×128 int8 + fp16 row scales (~65 KB)
+    test_bank.bin       - 2,000 entities × 128-D f32 vectors (~1 MB)
+    golden_queries.bin  - 100 queries × 8-hop chains
+
+For more info: https://github.com/mazi3012/Ultra-Efficient-Rust-AI-Inference-Engine
+"#, env!("CARGO_PKG_VERSION"));
 }
