@@ -20,7 +20,7 @@ This engine strips everything down to the bare metal:
 - **No GPU required.** Hand-written runtime-detected `AVX2` SIMD (`std::arch::x86_64`) with pure scalar fallbacks.
 - **Tiny footprint.** `65.0 KB` symmetric per-row `int8` relation weights + `fp16` row scales and a `1,000.0 KB` entity bank (`2,000` × `128-D` L2-normalized vectors). Total process Peak RSS: **~6.0 MB**.
 - **Deterministic & exact.** Hits **`100.0%` (800/800) Hop 1–8 numerical parity** against golden reference queries (Rust AVX2 vs. scalar reference).
-- **Validated on real-world data.** Tested on held-out **WordNet-18RR** triples embedded with `all-MiniLM-L6-v2` (both against a random-weight control baseline and paired with `Qwen3-0.6B` in a 4-way GraphRAG benchmark).
+- **Validated on real-world data.** Tested on held-out **WordNet-18RR** triples embedded with `all-MiniLM-L6-v2` (both against a random-weight control baseline and paired with `Qwen3-0.6B` in a 4-way GraphRAG benchmark on **8 GB RAM, Intel Core i5**).
 - **Symmetric per-row `int8` quantization**, an `f32` entity bank, and fixed relation chains (not ternary/2-bit weights).
 - **Configurable early-exit gating** (Phase 7) is an experimental confidence-threshold probe: on fixed 8-hop queries, stopping early changes the target node (e.g., `12.5%` at threshold `0.0` reflects only hop 1/8 being "confident"). It is **not** a drop-in lossless early-exit feature.
 
@@ -41,6 +41,8 @@ Zero heap allocations happen inside the hot loop—`state` and `scratch` buffers
 
 ## Benchmarks (v1.0.1)
 
+All benchmarks were executed on CPU (**8 GB RAM, Intel Core i5**, Linux x86_64 with AVX2).
+
 ### 1. Synthetic Systems Benchmark (`N = 2,000`, Numerical Parity)
 
 Dataset: **synthetic** `2,000` entities (`128-D`), `4` symmetric per-row `int8` relation matrices, `100` golden queries × `8` hops (`8,000` hops in the warm benchmark). Parity here measures *numerical* correctness (Rust AVX2 vs. scalar reference).
@@ -53,7 +55,7 @@ Dataset: **synthetic** `2,000` entities (`128-D`), `4` symmetric per-row `int8` 
 
 *(Unthrottled boost-clock run; Peak RSS: `6.03 MB`.)*
 
-> **The Engineering Lesson:** Even with a verified HNSW index (`≥ 99%` single-hop unit-test recall, `238.52 ms` build), **sequential `AVX2` brute-force beats HNSW at `N = 2,000`** on latency, memory (`0 KB` index overhead), and exact multi-hop numerical parity (`100.0%` vs `81.5%`). `src/hnsw.rs` stays in the repo for when the bank scales past `N > 20,000`.
+> **The Engineering Lesson:** Even with a verified HNSW index (`≥ 99%` single-hop unit-test recall, `238.52 ms` build), **sequential `AVX2` brute-force beats HNSW at `N = 2,000`** on latency, memory (`0 KB` index overhead), and exact multi-hop numerical parity (`100.0%` vs `81.5%`). The `81.5%` reflects both (a) compounding errors across 8 sequential hops and (b) synthetic query vectors lying far from dense clusters in the test set. `src/hnsw.rs` stays in the repo for when the bank scales past `N > 20,000`.
 
 ### 2. Real-World Semantic Evaluation (`WN18RR`, Held-Out Triples)
 
@@ -86,7 +88,7 @@ Script: `scripts/real_graph_eval.py`
 
 Script: `scripts/qwen_ab_test.py` (raw outputs saved to `real_eval_run/ab_500_results.csv`)
 
-Evaluated all **414 held-out WN18RR triples** on CPU inside **4 GB RAM** using `Qwen/Qwen3-0.6B` (`bfloat16`, `enable_thinking=False`, `max_new_tokens=20`).
+Evaluated all **414 held-out WN18RR triples** on CPU (**8 GB RAM, Intel Core i5**) using `Qwen/Qwen3-0.6B` (`bfloat16`, `enable_thinking=False`, `max_new_tokens=20`, ~48 min total runtime).
 
 **Harness controls:**
 - Exact normalized **concept-name matching** (not list indices) against **all valid targets** for `(head, relation)`.
