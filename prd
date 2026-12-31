@@ -1,0 +1,47 @@
+PRD.md — 3-in-1 Ultra-Efficient Rust AI Inference Engine (Linux x86_64)
+0. Mission & Hard Constraints
+Goal: Build an open-source, CPU-only Rust inference engine for Linux x86_64 that maximizes intelligence per megabyte of RAM by combining:
+Weight-tied recurrent looping core (dynamic hops instead of 80 unique layers).
+Symmetric per-row int8 quantization (-128..+127) with zero-dependency AVX2 SIMD kernels.
+Async latent-space SSD memory bus (io_uring + O_DIRECT prefetching 1–2 loops ahead into a fixed 1–4 MB ring buffer).
+Target Hardware: Linux Intel i5 (x86_64, AVX2, 4–8 GB RAM, CPU-only, NVMe/SATA SSD).
+Paired Frontend LLM: Qwen3.5-4B-Uncensored (Q6_K GGUF via llama.cpp on CPU).
+Artifacts Already Present in Project Root:
+weights_int8.bin — u32 num_rel, u32 dim, then per relation: dim × IEEE-754 f16 row scales + dim × dim i8 row-major weights (66,568 B total for 4×128×128).
+test_bank.bin — u32 num_entities, u32 dim, then num_entities * dim L2-normalized f32 values.
+golden_queries.bin — u32 num_queries, u32 num_hops, then per query: u32 start_id, num_hops × u32 rel_ids, num_hops × u32 expected_entity_ids.
+Agent Rules:
+Complete one phase at a time. Run tests/benchmarks and report metrics before moving to the next phase.
+Keep core math zero-dependency (std only wherever possible). No PyTorch, no GPU/CUDA, no ARM64/Android code, no IVF index.
+Never unpack int8 weights into full f32 matrices at load time — keep as i8 in memory.
+Phase-by-Phase Execution Plan (1–9)
+Phase 1: Binary Artifacts & Workspace Setup (Done — Verified)
+Scope: Verify weights_int8.bin, test_bank.bin, and golden_queries.bin exist in the root directory and match expected headers (num_rel=4, dim=128, num_entities=2000, num_queries=100, num_hops=8).
+Exit Gate: File sizes match exact header math. Cargo.toml initialized with zero external crates. PASSED.
+Phase 2: In-RAM Ternary Baseline (Diagnosed — Quantization Too Lossy)
+Scope: Implemented ternary baseline; parity confirmed as 21% H1 → 0% H8 due to 2-bit quantization collapse, NOT a Rust bug.
+Exit Gate: Diagnostics confirm root cause; pivot to int8 warranted. COMPLETED (diagnostics logged in PROGRESS.md).
+Phase 3: Pivot to Symmetric per-Row Int8 Quantization (Complete — 100% Hop 1–8 Parity Achieved)
+Scope: Replace ternary with int8. weights_int8.bin format: u32 num_rel, u32 dim, per relation: dim fp16 row scales + dim² i8 row-major weights. Implement int8_mat_vec (raw i8 × f32 accumulation in f32, no unpacking). Update diagnostics.
+Exit Gate: cargo run --release achieves 100% Hop 1–8 parity (800/800). weight KB=65.0, latency ~1047 µs/hop. PASSED.
+Phase 4: Modular Architecture & Clean Benchmarks
+Scope: Refactor into clean modules: src/io_formats.rs, src/int8.rs, src/bank.rs, src/engine.rs. Add a dedicated benchmark runner measuring warm latency (p50, p95, p99 µs/hop) and peak RSS memory (KB/MB).
+Exit Gate: Zero warnings, identical Hop 1–8 parity to Phase 3, repeatable latency baseline logged.
+Phase 5: Zero-Dependency AVX2 SIMD Int8 Kernel
+Scope: Add #[cfg(target_arch = "x86_64")] runtime-detected AVX2 kernel operating directly on int8 weights + f32 state inside L1/L2 cache. Keep the pure scalar loop as fallback.
+Exit Gate: Bit-close parity with Phase 4 (within 1e-5 float tolerance) and measurable speedup in µs/hop over scalar baseline.
+Phase 6: In-RAM HNSW Index (M=16, ef_construction=200, ef_search=256)
+Scope: Replace brute-force linear scan with a lightweight HNSW graph in RAM. Log the exact % of database scanned per hop alongside Hop 1–8 accuracy.
+Exit Gate: ≥ 99% of exact Hop-8 accuracy while scanning ≤ 10% of the entity bank (target: 0.6%–2.6%).
+Phase 7: Adaptive Loop Gating Head (Early Exit)
+Scope: Implement a tiny loop-0 gating check: track cosine margin / confidence at each hop so queries can stop early (e.g., Hop 2) or flag low-confidence snaps without burning all 8 loops.
+Exit Gate: Demonstrated reduction in average hops executed on easy queries with zero drop in Hop-8 accuracy on hard chains.
+Phase 8: 4 KB-Aligned Flat Disk Bank + mmap / pread Baseline
+Scope: Move entity vectors out of RAM into a 4 KB-aligned flat binary file on disk while keeping only the lightweight HNSW graph + 1–4 MB fixed ring buffer in RAM. Implement the synchronous mmap + madvise(MADV_WILLNEED) / pread backend as the disk baseline.
+Exit Gate: Flat RAM usage independent of bank size, identical Hop-8 accuracy to Phase 6, cold vs. warm latency logged.
+Phase 9: Linux Async io_uring + O_DIRECT Prefetch Bus
+Scope: Add the native Linux io_uring + O_DIRECT backend. Fire async prefetches 1–2 loops ahead into the fixed 1–4 MB ring buffer to hide SSD random-read latency during multi-hop traversal.
+Exit Gate: Cold/warm Hop-8 throughput and latency benchmarked head-to-head against Phase 8 (mmap/pread) on the Linux Intel i5.
+Phase 10: Qwen3.5-4B Bridge (CLI / JSON Protocol) & Final Benchmark
+Scope: Add a minimal stdin/stdout JSON interface ({"start_entity": ..., "relations": [...]} → {"chain": [...], "final_entity": ..., "latency_ms": ..., "ram_mb": ...}) so Qwen3.5-4B-Uncensored (Q6_K) on your Intel i5 can offload 8-hop reasoning directly to the Rust engine.
+Exit Gate: Final reproducible benchmark table comparing Peak RAM (MB), Hop-8 Accuracy (%), Latency/hop (ms), and Token Overhead against standard dense LLM + RAG.

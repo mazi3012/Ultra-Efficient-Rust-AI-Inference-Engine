@@ -1,0 +1,11 @@
+[package]
+name = "ultra_efficient_ai_inference"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "inference_engine"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
