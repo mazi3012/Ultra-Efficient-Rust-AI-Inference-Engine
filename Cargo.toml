@@ -2,6 +2,7 @@
 name = "ultra_efficient_ai_inference"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.78"
 
 [[bin]]
 name = "inference_engine"
